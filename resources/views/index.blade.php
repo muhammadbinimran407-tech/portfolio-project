@@ -10,7 +10,17 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/aos/2.3.4/aos.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/favicon.svg">
-  <link rel="manifest" href="/site.webmanifest">
+  <link rel="manifest" href="/site.webmanifest"><head>
+    ...
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+
+    <script>
+        window.ADMIN_BASE = "{{ url(config('admin.path')) }}";
+        window.ADMIN_API  = "{{ url(config('admin.path') . '/api') }}";
+    </script>
+
+    @vite(['resources/js/app.js'])   {{-- ya jo bhi aap ki admin JS hai --}}
+</head>
 <style>
 :root{
   --bg:#0B0E14; --bg-alt:#0F131B; --surface:#131826; --surface-alt:#182034;

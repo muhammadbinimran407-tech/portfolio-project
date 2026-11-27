@@ -166,12 +166,27 @@ class AdminApiController extends Controller
             if (!$request->hasFile('file')) {
                 return response()->json(['message' => 'No file uploaded'], 400);
             }
+
+            // CHANGED: sirf mehfooz file types allow (php/html/svg waghera block)
+            $fileRule = 'file|max:10240|mimes:jpg,jpeg,png,gif,webp,pdf,mp4';
+            if (is_array($request->file('file'))) {
+                $request->validate([
+                    'file' => 'required|array',
+                    'file.*' => $fileRule,
+                ]);
+            } else {
+                $request->validate([
+                    'file' => 'required|' . $fileRule,
+                ]);
+            }
+
             $uploaded = [];
             $files = $request->file('file');
             if (!is_array($files)) $files = [$files];
             foreach ($files as $f) {
                 $name = time() . '_' . preg_replace('/[^a-z0-9_\.-]/i', '_', $f->getClientOriginalName());
-                $f->storeAs('public/admin_media', $name);
+                // CHANGED: 'public' disk use karein taake file storage/app/public/admin_media mein jaye
+                $f->storeAs('admin_media', $name, 'public');
                 $uploaded[] = [
                     'name' => $name,
                     'size' => $f->getSize(),
@@ -225,12 +240,19 @@ class AdminApiController extends Controller
         return response()->json($payload, 201);
     }
 
-    public function update(Request $request, $entity, $id)
+    // CHANGED: $id optional, taake PUT /api/settings bina id ke chale
+    public function update(Request $request, $entity, $id = null)
     {
         $e = strtolower($entity);
         if ($e === 'settings') {
             return response()->json(Settings::set($request->all()));
         }
+
+        // CHANGED: baaqi sab entities ke liye id zaroori hai
+        if ($id === null) {
+            return response()->json(['message' => 'ID required'], 400);
+        }
+
         // messages
         if ($e === 'messages') {
             $contact = Contact::find($id);
@@ -298,8 +320,9 @@ class AdminApiController extends Controller
         }
         if ($e === 'media') {
             $dir = storage_path('app/public/admin_media');
-            $file = $dir . DIRECTORY_SEPARATOR . $id;
-            if (!file_exists($file)) return response()->json(['message' => 'Not found'], 404);
+            // CHANGED: basename() se ../ jaisa path traversal band
+            $file = $dir . DIRECTORY_SEPARATOR . basename($id);
+            if (!is_file($file)) return response()->json(['message' => 'Not found'], 404);
             unlink($file);
             return response()->json(['deleted' => true]);
         }

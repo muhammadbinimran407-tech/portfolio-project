@@ -37,21 +37,35 @@ Route::middleware('auth')->group(function () {
 });
 
 // Admin panel routes (Breeze auth, admins only).
-Route::middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
-    Route::get('/admin/{view?}', function ($view = null) {
-        return view('admin.index', ['adminView' => $view]);
-    })->where('view', '[a-z-]*')->name('admin.index');
-});
+$adminPath = config('admin.path');
 
-// Admin API (model/file-backed CRUD, protected by admin session)
-Route::prefix('admin/api')->middleware(['auth', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
-	Route::get('stats', [AdminApiController::class, 'index']);
-	Route::get('settings', [AdminApiController::class, 'index']);
-	Route::put('settings', [AdminApiController::class, 'update']);
-	Route::post('settings', [AdminApiController::class, 'store']);
-	Route::get('{entity}', [AdminApiController::class, 'index']);
-	Route::post('{entity}', [AdminApiController::class, 'store']);
-	Route::put('{entity}/{id}', [AdminApiController::class, 'update']);
-	Route::patch('{entity}/{id}', [AdminApiController::class, 'update']);
-	Route::delete('{entity}/{id}', [AdminApiController::class, 'destroy']);
-});
+Route::prefix($adminPath)
+    ->middleware(['auth', AdminMiddleware::class])
+    ->name('admin.')
+    ->group(function () {
+
+        // Admin API (view route se pehle)
+        Route::prefix('api')->name('api.')->group(function () {
+
+            // settings update bina id ke
+            Route::put('settings', [AdminApiController::class, 'update'])
+                ->defaults('entity', 'settings')
+                ->name('settings.update');
+
+            // stats, settings (GET/POST), projects, skills, messages, media, waghera
+            Route::get('{entity}',         [AdminApiController::class, 'index'])->name('index');
+            Route::post('{entity}',        [AdminApiController::class, 'store'])->name('store');
+            Route::put('{entity}/{id}',    [AdminApiController::class, 'update'])->name('update');
+            Route::patch('{entity}/{id}',  [AdminApiController::class, 'update'])->name('patch');
+            Route::delete('{entity}/{id}', [AdminApiController::class, 'destroy'])->name('destroy');
+
+        })->where([
+            'entity' => '[a-z_-]+',
+            'id'     => '[0-9A-Za-z_.\-]+',
+        ]);
+
+        // Admin panel views
+        Route::get('/{view?}', function ($view = null) {
+            return view('admin.index', ['adminView' => $view]);
+        })->where('view', '[a-z-]*')->name('index');
+    });
